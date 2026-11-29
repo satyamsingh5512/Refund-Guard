@@ -1,0 +1,53 @@
+# uv workspace for the Python services. `uv sync` installs all of them into one .venv for development;
+# each service also has its own Dockerfile that installs only what it needs from the lock file.
+[project]
+name = "refundguard"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "refundguard-agent",
+    "refundguard-mcp",
+    "refundguard-worker",
+    "refundguard-evals",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2",
+    "pytest-asyncio>=1.5",
+    "ruff>=0.14",
+]
+
+[tool.uv]
+package = false
+
+[tool.uv.workspace]
+members = ["agent", "mcp-server", "worker", "evals"]
+
+[tool.uv.sources]
+refundguard-agent = { workspace = true }
+refundguard-mcp = { workspace = true }
+refundguard-worker = { workspace = true }
+refundguard-evals = { workspace = true }
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "module"
+testpaths = ["agent/tests", "mcp-server/tests", "worker/tests", "evals/tests"]
+addopts = "--import-mode=importlib"
+
+[tool.ruff]
+line-length = 120
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "S"]
+ignore = ["S101", "S311", "S603", "S607", "S104"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["refundguard_agent", "refundguard_mcp", "refundguard_worker", "refundguard_evals"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106"]
+# The seed generator writes a SQL file from its own constants (values escaped by q()); scripts are dev tools.
+"scripts/**" = ["E501", "S608", "S108", "B007"]

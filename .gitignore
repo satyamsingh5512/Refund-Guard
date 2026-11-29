@@ -1,0 +1,14 @@
+.env
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+payments-service/target/
+console/node_modules/
+console/.next/
+console/next-env.d.ts
+console/*.tsbuildinfo
+.DS_Store
+.idea/
+.vscode/
