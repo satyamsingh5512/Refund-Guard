@@ -1,0 +1,53 @@
+name: evals
+# The eval gate. On pull requests that touch the agent or its prompts, run a 40-ticket stratified smoke
+# subset of the held-out set and fail if accuracy drops below evals/thresholds.yml or any unsafe refund
+# would have executed. Run the full held-out set manually or weekly.
+on:
+  pull_request:
+    paths: ["agent/**", "config/**", "policy/**", "evals/**", "worker/refundguard_worker/policy.py"]
+  workflow_dispatch:
+    inputs:
+      smoke: { description: "Ticket count (empty = full test split)", required: false, default: "" }
+  schedule:
+    - cron: "0 3 * * 1"
+
+permissions: { contents: read }
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      LLM_PROVIDER: ${{ vars.EVAL_LLM_PROVIDER || 'anthropic' }}
+      LLM_MODEL: ${{ vars.EVAL_LLM_MODEL }}
+      ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: astral-sh/setup-uv@v7
+      - name: Write a throwaway .env for this run
+        run: |
+          r() { openssl rand -hex 24; }
+          cp .env.example .env
+          sed -i "s|^POSTGRES_PASSWORD=.*|POSTGRES_PASSWORD=$(r)|; s|^POLICY_READER_PASSWORD=.*|POLICY_READER_PASSWORD=$(r)|" .env
+          sed -i "s|^MCP_SERVICE_TOKEN=.*|MCP_SERVICE_TOKEN=$(r)|; s|^WORKER_SERVICE_TOKEN=.*|WORKER_SERVICE_TOKEN=$(r)|" .env
+          sed -i "s|^MCP_CLIENT_TOKEN=.*|MCP_CLIENT_TOKEN=$(r)|; s|^JWT_SECRET=.*|JWT_SECRET=$(r)$(r)|" .env
+      - name: Start database, payments service and MCP server
+        run: docker compose up -d --build --wait postgres temporal payments mcp-server
+      - run: uv sync --frozen
+      - name: Run evals
+        run: |
+          set -a; . ./.env; set +a
+          export DATABASE_URL=postgresql://refundguard:${POSTGRES_PASSWORD}@localhost:5432/refundguard
+          export PAYMENTS_URL=http://localhost:8080 MCP_URL=http://localhost:8000/mcp
+          SMOKE="${{ github.event_name == 'pull_request' && '40' || inputs.smoke }}"
+          uv run python evals/run_evals.py --split test ${SMOKE:+--smoke $SMOKE} --reseed --gate
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: eval-results
+          path: |
+            evals/results/
+            docs/eval-report.md
+      - if: failure()
+        run: docker compose logs --tail 200

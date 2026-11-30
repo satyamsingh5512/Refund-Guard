@@ -1,0 +1,20 @@
+[project]
+name = "refundguard-agent"
+version = "0.1.0"
+description = "LangGraph agent that reads payment data through MCP tools and proposes a refund action"
+requires-python = ">=3.12"
+dependencies = [
+    "langgraph>=1.2",
+    "mcp>=2.3",
+    "httpx>=0.29",
+    "pydantic>=2.14",
+    "pyyaml>=6.0",
+    "langfuse>=5.2",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["refundguard_agent"]
