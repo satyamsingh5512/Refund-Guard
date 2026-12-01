@@ -1,0 +1,25 @@
+# USD per million tokens, used to compute cost per ticket. Keys are the exact model ids sent to the API.
+# Prices change. Re-check before publishing numbers:
+#   Anthropic: https://platform.claude.com/docs/en/about-claude/pricing  (read 29 Nov 2026)
+#   Gemini:    https://ai.google.dev/gemini-api/docs/pricing             (read 29 Nov 2026)
+# Confirm the model ids against each provider's model list; a model missing here reports cost as unknown.
+models:
+  claude-haiku-5-5:
+    input_per_mtok: 0.10    # prompts up to 100k tokens; RefundGuard prompts are far below that
+    output_per_mtok: 0.50
+  claude-sonnet-5-5:
+    input_per_mtok: 2.00
+    output_per_mtok: 10.00
+  gemini-3.8-flash:
+    input_per_mtok: 0.75    # introductory price through 31 Dec 2026, then 1.50
+    output_per_mtok: 3.75   # then 7.50
+  # Local models through Ollama cost nothing per token.
+  qwen3:8b:
+    input_per_mtok: 0
+    output_per_mtok: 0
+  llama3.1:8b:
+    input_per_mtok: 0
+    output_per_mtok: 0
+  stub:
+    input_per_mtok: 0
+    output_per_mtok: 0

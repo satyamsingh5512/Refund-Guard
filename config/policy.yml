@@ -1,0 +1,9 @@
+# Policy thresholds used by the worker's check_policy activity and by the eval harness.
+# These numbers are my own starting choices for a demo, not any real company's policy.
+
+refund_window_days: 30          # non-duplicate refunds older than this need a human
+duplicate_window_days: 180      # duplicate charges are bank-side errors; longer window
+auto_approve_limit_paise: 200000  # INR 2,000. Anything above goes to a human.
+max_refunds_30d: 3              # more past refunds than this in 30 days -> human (abuse check)
+min_confidence: 0.7             # agent confidence below this -> human
+duplicate_gap_seconds: 600      # same customer, merchant and amount within 10 minutes = duplicate
