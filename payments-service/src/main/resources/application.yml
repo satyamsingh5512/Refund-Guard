@@ -1,0 +1,47 @@
+server:
+  port: 8080
+  shutdown: graceful
+
+spring:
+  application:
+    name: payments-service
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/refundguard}
+    username: ${DATABASE_USER:refundguard}
+    password: ${DATABASE_PASSWORD:refundguard}
+  flyway:
+    enabled: true
+  jackson:
+    property-naming-strategy: SNAKE_CASE
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+refundguard:
+  # Service tokens. The MCP token may read data and store proposals; only the worker
+  # token can create refunds. Both must be set (no defaults in production).
+  mcp-token: ${MCP_SERVICE_TOKEN:}
+  worker-token: ${WORKER_SERVICE_TOKEN:}
+  jwt-secret: ${JWT_SECRET:}
+  jwt-ttl-minutes: ${JWT_TTL_MINUTES:480}
+  # Comma-separated "username:{encoder}password" pairs, e.g. "asha:{bcrypt}$2a$10$...".
+  approvers: ${APPROVER_USERS:}
+  # Hard limits. These repeat the policy layer on purpose; they are the last line of defence.
+  hard-limits:
+    max-single-refund-paise: ${HARD_MAX_REFUND_PAISE:10000000}
+  temporal:
+    target: ${TEMPORAL_ADDRESS:localhost:7233}
+    namespace: ${TEMPORAL_NAMESPACE:default}
+    task-queue: ${TEMPORAL_TASK_QUEUE:refund-queue}
+  demo:
+    enabled: ${DEMO_MODE:false}
+    seed-on-empty: ${SEED_ON_EMPTY:true}
+  ticket:
+    max-text-length: 4000
