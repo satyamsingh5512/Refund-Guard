@@ -1,0 +1,135 @@
+# The whole system on one machine: `cp .env.example .env`, edit the secrets, then `docker compose up -d --build`.
+# Console: http://localhost:3000   Temporal UI: http://localhost:8233
+# Optional profiles: `--profile observability` (Prometheus + Grafana), `--profile ollama` (local LLM),
+# `--profile proxy` (Caddy with HTTPS for a public demo).
+name: refundguard
+
+x-python: &python
+  build: { context: ., dockerfile: docker/python.Dockerfile }
+  image: refundguard-python:local
+  restart: unless-stopped
+  env_file: .env
+
+services:
+  postgres:
+    image: pgvector/pgvector:0.8.7-pg17
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: refundguard
+      POSTGRES_USER: refundguard
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POLICY_READER_PASSWORD: ${POLICY_READER_PASSWORD:?set POLICY_READER_PASSWORD in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-roles.sh:/docker-entrypoint-initdb.d/10-roles.sh:ro
+    ports: ["127.0.0.1:5432:5432"]   # local only, for evals and the crash test
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U refundguard -d refundguard"]
+      interval: 5s
+      retries: 20
+
+  temporal:
+    # Temporal dev server (single binary, SQLite on a volume). Enough for one VM; see docs/design-decisions.md.
+    image: temporalio/temporal:1.10.1
+    restart: unless-stopped
+    command: ["server", "start-dev", "--ip", "0.0.0.0", "--db-filename", "/data/temporal.db"]
+    volumes: [temporaldata:/data]
+    ports: ["127.0.0.1:7233:7233", "127.0.0.1:8233:8233"]
+
+  payments:
+    build: ./payments-service
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      DATABASE_URL: jdbc:postgresql://postgres:5432/refundguard
+      DATABASE_USER: refundguard
+      DATABASE_PASSWORD: ${POSTGRES_PASSWORD}
+      TEMPORAL_ADDRESS: temporal:7233
+    depends_on:
+      postgres: { condition: service_healthy }
+      temporal: { condition: service_started }
+    ports: ["127.0.0.1:8080:8080"]
+    healthcheck:
+      test: ["CMD-SHELL", "exec 3<>/dev/tcp/127.0.0.1/8080 && printf 'GET /actuator/health HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      retries: 40
+
+  policy-loader:
+    <<: *python
+    restart: "no"
+    command: ["python", "-m", "refundguard_mcp.load_policy", "/app/policy"]
+    environment:
+      DATABASE_URL: postgresql://refundguard:${POSTGRES_PASSWORD}@postgres:5432/refundguard
+    depends_on:
+      payments: { condition: service_healthy }   # Flyway has created the tables
+
+  mcp-server:
+    <<: *python
+    command: ["python", "-m", "refundguard_mcp.server"]
+    environment:
+      PAYMENTS_URL: http://payments:8080
+      POLICY_DATABASE_URL: postgresql://policy_reader:${POLICY_READER_PASSWORD}@postgres:5432/refundguard
+    depends_on:
+      payments: { condition: service_healthy }
+      policy-loader: { condition: service_completed_successfully }
+    ports: ["127.0.0.1:8000:8000"]
+
+  worker:
+    <<: *python
+    command: ["python", "-m", "refundguard_worker.main"]
+    environment:
+      PAYMENTS_URL: http://payments:8080
+      MCP_URL: http://mcp-server:8000/mcp
+      TEMPORAL_ADDRESS: temporal:7233
+    depends_on:
+      mcp-server: { condition: service_started }
+      temporal: { condition: service_started }
+
+  console:
+    build: ./console
+    restart: unless-stopped
+    environment:
+      PAYMENTS_URL: http://payments:8080
+      DEMO_MODE: ${DEMO_MODE:-true}
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    depends_on:
+      payments: { condition: service_healthy }
+    ports: ["127.0.0.1:3000:3000"]
+
+  prometheus:
+    profiles: [observability]
+    image: prom/prometheus:v3.7.3
+    volumes: ["./infra/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+
+  grafana:
+    profiles: [observability]
+    image: grafana/grafana:12.3.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+    volumes:
+      - ./infra/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infra/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3001:3000"]
+
+  ollama:
+    profiles: [ollama]
+    image: ollama/ollama:latest
+    volumes: [ollama:/root/.ollama]
+    ports: ["127.0.0.1:11434:11434"]
+
+  caddy:
+    profiles: [proxy]
+    image: caddy:2
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes: ["./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro", "caddydata:/data"]
+    ports: ["80:80", "443:443"]
+    depends_on: [console]
+
+volumes:
+  pgdata:
+  temporaldata:
+  ollama:
+  caddydata:
