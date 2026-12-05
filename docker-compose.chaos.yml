@@ -1,0 +1,8 @@
+# Override for scripts/chaos_kill_worker.sh: deterministic stub agent, and the worker sometimes exits
+# right after a refund commits (before Temporal records the result).
+services:
+  worker:
+    restart: "no"
+    environment:
+      LLM_PROVIDER: stub
+      CHAOS_CRASH_AFTER_REFUND_RATE: "0.3"
