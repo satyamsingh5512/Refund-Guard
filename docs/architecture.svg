@@ -1,0 +1,69 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="980" height="570" viewBox="0 0 980 570" font-family="system-ui, -apple-system, Segoe UI, Roboto, sans-serif" font-size="14">
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1d2433"/>
+    </marker>
+    <style>
+      .box { fill: #ffffff; stroke: #1d2433; stroke-width: 1.4; }
+      .money { fill: #e6f2ee; stroke: #0b5d4b; stroke-width: 1.6; }
+      .t { fill: #1d2433; font-weight: 600; }
+      .s { fill: #555e6e; font-size: 12.5px; }
+      .l { stroke: #1d2433; stroke-width: 1.3; fill: none; marker-end: url(#a); }
+      .lbl { fill: #1d2433; font-size: 12px; }
+    </style>
+  </defs>
+  <rect width="980" height="570" fill="#f6f7f9"/>
+
+  <rect class="box" x="30" y="40" width="200" height="70" rx="4"/>
+  <text class="t" x="45" y="68">Ticket API</text>
+  <text class="s" x="45" y="88">Spring Boot (payments-service)</text>
+
+  <rect class="box" x="400" y="40" width="200" height="70" rx="4"/>
+  <text class="t" x="415" y="68">Temporal server</text>
+  <text class="s" x="415" y="88">workflow id refund-&lt;ticket&gt;</text>
+
+  <rect class="box" x="620" y="160" width="330" height="190" rx="4"/>
+  <text class="t" x="635" y="188">Python worker: RefundWorkflow</text>
+  <text class="s" x="635" y="212">1. run_agent (LangGraph, 3 LLM calls, 6 tools)</text>
+  <text class="s" x="635" y="234">2. check_policy (deterministic rules)</text>
+  <text class="s" x="635" y="256">3. wait for approval signal (24 h timer)</text>
+  <text class="s" x="635" y="278">4. execute_refund (key = refund-&lt;workflow id&gt;)</text>
+  <text class="s" x="635" y="310">LLM: Claude / Gemini / Ollama</text>
+  <text class="s" x="635" y="330">Traces: Langfuse (PII masked)</text>
+
+  <rect class="box" x="300" y="200" width="230" height="90" rx="4"/>
+  <text class="t" x="315" y="228">MCP server</text>
+  <text class="s" x="315" y="250">4 read tools + propose_refund</text>
+  <text class="s" x="315" y="270">scoped to the ticket's customer</text>
+
+  <rect class="money" x="30" y="380" width="330" height="110" rx="4"/>
+  <text class="t" x="45" y="408">Payments service (Spring Boot)</text>
+  <text class="s" x="45" y="430">refunds + double-entry ledger, one ACID transaction</text>
+  <text class="s" x="45" y="450">idempotency keys, row lock, hard limits, audit log</text>
+  <text class="s" x="45" y="470">only the worker token may POST /refunds</text>
+
+  <rect class="box" x="430" y="420" width="230" height="70" rx="4"/>
+  <text class="t" x="445" y="448">PostgreSQL + pgvector</text>
+  <text class="s" x="445" y="468">ledger, tickets, proposals, policy</text>
+
+  <rect class="box" x="720" y="420" width="230" height="70" rx="4"/>
+  <text class="t" x="735" y="448">Approval console</text>
+  <text class="s" x="735" y="468">Next.js, approver login (JWT)</text>
+
+  <path class="l" d="M230,75 L400,75"/>
+  <text class="lbl" x="242" y="66">start, signal workflow</text>
+  <path class="l" d="M600,75 L785,75 L785,160"/>
+  <text class="lbl" x="660" y="66">tasks</text>
+  <path class="l" d="M620,245 L530,245"/>
+  <text class="lbl" x="545" y="236">tool calls</text>
+  <path class="l" d="M360,290 L250,380"/>
+  <text class="lbl" x="150" y="330">GET + store proposal</text>
+  <path class="l" d="M660,350 L330,380"/>
+  <text class="lbl" x="372" y="402">POST /refunds + idempotency key</text>
+  <path class="l" d="M520,290 L600,420"/>
+  <text class="lbl" x="606" y="384">policy search (read-only role)</text>
+  <path class="l" d="M360,455 L430,455"/>
+  <path class="l" d="M835,490 L835,512 L195,512 L195,490"/>
+  <text class="lbl" x="420" y="530">approve / reject: the API records it and signals the workflow</text>
+  <text class="s" x="30" y="558">The LLM proposes; policy rules, a human and the payments hard limits decide. Green box: the only place money moves.</text>
+</svg>
