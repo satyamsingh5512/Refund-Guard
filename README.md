@@ -7,6 +7,12 @@ All customers, payments and tickets in this repository are synthetic.
 - Live demo: [REAL DATA: add the link after deploying]
 - 2-minute video: [REAL DATA: add the link after recording]
 
+## Overview
+
+![RefundGuard overview: a duplicate-charge ticket is submitted, the agent finds the duplicate payment, policy auto-approves it and the refund runs](docs/media/overview.gif)
+
+Recorded from a local `docker compose up` (payments service, Temporal, worker and MCP server) with the deterministic stub agent: a duplicate-charge ticket is submitted, the agent cites the two matching payments, policy auto-approves and the refund executes, then the tickets list shows how each workflow ended.
+
 ![Architecture](docs/architecture.png)
 
 ## Results
