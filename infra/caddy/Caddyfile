@@ -1,0 +1,6 @@
+# Public entry point: only the console is exposed. Caddy gets a certificate for $DOMAIN automatically.
+{$DOMAIN} {
+	encode gzip
+	header Strict-Transport-Security "max-age=31536000"
+	reverse_proxy console:3000
+}
