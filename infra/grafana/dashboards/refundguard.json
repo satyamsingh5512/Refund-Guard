@@ -1,0 +1,42 @@
+{
+  "title": "RefundGuard",
+  "uid": "refundguard",
+  "schemaVersion": 39,
+  "time": { "from": "now-6h", "to": "now" },
+  "refresh": "30s",
+  "panels": [
+    {
+      "type": "timeseries", "title": "Refund requests by outcome (per minute)",
+      "gridPos": { "x": 0, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (outcome) (rate(refundguard_refund_requests_total[5m])) * 60", "legendFormat": "{{outcome}}" }]
+    },
+    {
+      "type": "timeseries", "title": "Policy decisions by result (per minute)",
+      "gridPos": { "x": 12, "y": 0, "w": 12, "h": 8 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [{ "expr": "sum by (result) (rate(refundguard_policy_decisions_total[5m])) * 60", "legendFormat": "{{result}}" }]
+    },
+    {
+      "type": "stat", "title": "Mean approval wait (s)",
+      "gridPos": { "x": 0, "y": 8, "w": 8, "h": 6 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [{ "expr": "sum(rate(refundguard_approval_wait_seconds_sum[1h])) / sum(rate(refundguard_approval_wait_seconds_count[1h]))" }]
+    },
+    {
+      "type": "stat", "title": "Mean cost per ticket (USD)",
+      "gridPos": { "x": 8, "y": 8, "w": 8, "h": 6 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [{ "expr": "sum(rate(refundguard_proposal_cost_usd_sum[1h])) / sum(rate(refundguard_proposal_cost_usd_count[1h]))" }]
+    },
+    {
+      "type": "timeseries", "title": "Workflow and activity failures (Temporal SDK)",
+      "gridPos": { "x": 16, "y": 8, "w": 8, "h": 6 },
+      "datasource": { "uid": "prometheus" },
+      "targets": [
+        { "expr": "sum(rate(temporal_activity_execution_failed[5m]))", "legendFormat": "activity failed" },
+        { "expr": "sum(rate(temporal_workflow_failed[5m]))", "legendFormat": "workflow failed" }
+      ]
+    }
+  ]
+}
